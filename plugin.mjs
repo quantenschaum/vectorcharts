@@ -13,6 +13,7 @@ export default async (api) => {
   const STOREKEYMAP = api.getStoreBaseKey() + ".map";
   const STORAGE_KEY = "mapsettings";
   let activeStorageKey = STORAGE_KEY;
+  let activeUpdateUrl;
   const readCurrentFromStorage = () =>
     api.getLocalStorage(
       activeStorageKey,
@@ -110,6 +111,58 @@ export default async (api) => {
       styleFunction(getStyleFunctionValues(current)),
       styleFunctionBaseUrl,
     );
+  let startUpdateFlow = async () => {};
+  let activationPromptedUrl;
+  let activeActivationId = 0;
+  const requestUpdate = async (updateUrl, action) => {
+    let base = api.getBaseUrl();
+    if (base.endsWith("/")) base = base.slice(0, -1);
+    const query = new URLSearchParams({ url: updateUrl, action });
+    const controller = new AbortController();
+    const timeout =
+      action === "size"
+        ? 7000
+        : action === "exists" || action === "sequence"
+          ? 10000
+          : action === "check"
+            ? 70000
+            : 1800000;
+    const timer = setTimeout(() => controller.abort(), timeout);
+    let response;
+    try {
+      response = await fetch(`${base}/api/update?${query}`, {
+        signal: controller.signal,
+      });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error("The chart update request timed out.");
+      }
+      throw error;
+    } finally {
+      clearTimeout(timer);
+    }
+    const result = await response.json();
+    if (!response.ok || result.status === "error") {
+      throw new Error(result.message || `HTTP ${response.status}`);
+    }
+    return result;
+  };
+  const promptForMissingUpdate = async (updateUrl, activationId) => {
+    if (activationId !== activeActivationId || activationPromptedUrl === updateUrl) return;
+    activationPromptedUrl = updateUrl;
+    try {
+      const presence = await requestUpdate(updateUrl, "exists");
+      if (activationId !== activeActivationId) return;
+      if (presence.present) {
+        activationPromptedUrl = undefined;
+        return;
+      }
+      await startUpdateFlow(updateUrl);
+    } catch (error) {
+      if (activationId === activeActivationId) activationPromptedUrl = undefined;
+      log("chart file presence check failed", error);
+    }
+  };
 
   const name = api.getPluginName();
 
@@ -284,7 +337,96 @@ export default async (api) => {
       return (map.getGlobalState() || {})[name] ?? defaultv;
     };
 
-    //show a parameter dialog to allow the user to change values
+    startUpdateFlow = async (updateUrl, ev) => {
+      const showResult = (text) =>
+        api.showDialog(
+          {
+            title: "Chart update",
+            text,
+            buttons: [{ name: "ok", shortText: "OK" }],
+          },
+          ev,
+        );
+      let closeProgress;
+      try {
+        closeProgress = await api.showDialog(
+          {
+            title: "Chart update",
+            text: "Checking chart availability and estimated download size...",
+            buttons: [{ name: "cancel", shortText: "Close" }],
+          },
+          ev,
+        );
+        const check = await requestUpdate(updateUrl, "check");
+        let sizeBytes = check.sizeBytes;
+        let newFileDate = check.newDate;
+        if (check.localMissing) {
+          try {
+            const estimate = await requestUpdate(updateUrl, "size");
+            sizeBytes = estimate.sizeBytes;
+            newFileDate = estimate.newDate;
+          } catch {
+            sizeBytes = null;
+            newFileDate = null;
+          }
+        }
+        if (typeof closeProgress === "function") closeProgress();
+        closeProgress = undefined;
+        const currentDate =
+          check.currentDate || (check.localMissing ? "not installed" : "unavailable");
+        const newDate = newFileDate || "unavailable";
+        if (!check.available) {
+          const currentMessage = (check.message || "The chart is already up to date.").replace(
+            /\.$/,
+            "",
+          );
+          await showResult(`${currentMessage} (${currentDate}).`);
+          return;
+        }
+        const metadata = [];
+        if (check.localMissing) {
+          if (newDate !== "unavailable") metadata.push(`new ${newDate}`);
+        } else if (newDate !== "unavailable") {
+          metadata.push(`current ${currentDate} → new ${newDate}`);
+        }
+        if (Number.isFinite(sizeBytes)) {
+          metadata.push(`${(sizeBytes / 1000000).toFixed(1)} MB`);
+        }
+        const metadataText = metadata.length ? ` (${metadata.join(", ")})` : "";
+        const confirmationText = check.localMissing
+          ? `No local chart file is installed${metadataText}. Download it now?`
+          : `A newer chart file is available${metadataText}. Download it now?`;
+        let closeConfirmation;
+        closeConfirmation = await api.showDialog(
+          {
+            title: "Chart update",
+            text: confirmationText,
+            buttons: [
+              { name: "cancel", shortText: "Cancel" },
+              {
+                name: "download",
+                shortText: "Download",
+                onClick: async () => {
+                  if (typeof closeConfirmation === "function") closeConfirmation();
+                  try {
+                    const result = await requestUpdate(updateUrl, "download");
+                    await showResult(result.message || "Chart download completed.");
+                  } catch (error) {
+                    await showResult(`Download failed: ${error.message}`);
+                  }
+                },
+              },
+            ],
+          },
+          ev,
+        );
+      } catch (error) {
+        if (typeof closeProgress === "function") closeProgress();
+        await showResult(`Update check failed: ${error.message}`);
+      }
+    };
+
+    //show a parameter dialog to allow the user to adapt map settings
     //will be called by click on the settings widget
     const showDialog = async (ev) => {
       if (closefunction) {
@@ -350,6 +492,14 @@ export default async (api) => {
           });
         }
       }
+      if (activeUpdateUrl) {
+        const updateUrl = activeUpdateUrl;
+        buttons.unshift({
+          name: "updateChart",
+          shortText: "Update",
+          onClick: async () => startUpdateFlow(updateUrl, ev),
+        });
+      }
       const dialogParam = {
         title: "Map Settings",
         parameters: parameters,
@@ -388,6 +538,13 @@ export default async (api) => {
     "vector",
     async (options, context, chartOptions) => {
       log("UML", options, context, chartOptions);
+      const layerUpdateUrl =
+        typeof options?.update === "string" && options.update
+          ? options.update
+          : undefined;
+      const activationId = ++activeActivationId;
+      activeUpdateUrl = layerUpdateUrl;
+      activationPromptedUrl = undefined;
       parameters = [];
       styleFunction = undefined;
       styleFunctionBaseUrl = undefined;
@@ -446,16 +603,32 @@ export default async (api) => {
           }
         }
       }
+      if (layerUpdateUrl) void promptForMissingUpdate(layerUpdateUrl, activationId);
       return {
         ...(updatedMapLibreOptions
           ? { options: { maplibre: updatedMapLibreOptions } }
+          : {}),
+        ...(layerUpdateUrl
+          ? {
+              sequenceFunction: async () => {
+                const result = await requestUpdate(layerUpdateUrl, "sequence");
+                return result.sequence;
+              },
+            }
           : {}),
         // featureListFormatter: (featureList, point, context) => featureListFormatter(featureList, point),
         loadCallback: (map, context) => {
           console.log("map libre loaded", map);
           storeMap(map);
         },
-        finalizeFunction: (context) => unsetMap(),
+        finalizeFunction: (context) => {
+          if (activeActivationId === activationId) {
+            activeUpdateUrl = undefined;
+            activationPromptedUrl = undefined;
+            activeActivationId++;
+          }
+          unsetMap();
+        },
       };
     },
   );

@@ -2,12 +2,11 @@
 
 ## 0.2.0 (2026-12-05)
 
-- Add a reusable FNC style module for the offline DE, NL, and US charts, with each layer selecting its PMTiles archive through `styleModuleOptions.tileurl`.
-- Add style-module parameter controls and per-layer fixed options. Resolve relative style resources on initial load and whenever the style is regenerated.
-- Add Map Settings persistence keyed by chart and layer, support settings from JSON style `state`, and make Reset apply defaults and close the dialog.
-- Expand the catalog with online OFM and OpenWaters charts and local Seekarte.org, NV, Skippo, and GlobalTerra chart definitions and assets.
-- Add a Make target to generate the Seekarte style and a `make check` target for JavaScript linting and syntax checks; update the README with current configuration details.
+- Support reusable function-based MapLibre styles with per-layer options and correct resolution of relative style resources.
+- Add configurable, persisted style settings and a consistent Map Settings interface for module-based and JSON styles.
+- Add a safe data-update workflow that prompts for missing local data on layer activation, compares local and remote dates, shows available size/date metadata, requests confirmation, atomically installs newer data, and uses AvNav's chart sequence mechanism to reload it.
+- Improve the online/offline vector chart configuration and provide checks for the plugin's JavaScript and Python code.
 
 ## 0.1.0 (2026-11-09)
 
-- Add chart rendering and quality screenshots to the README, with notes on crisp zoom-independent rendering, upright labels in head-up mode, configurable lights, and available quality information.
+- Establish browser-based MapLibre rendering for vector charts, with clear symbols and labels across zoom levels and configurable display options.

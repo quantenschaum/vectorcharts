@@ -7,12 +7,12 @@
       "icon": "icons/ofm.jpg",
       "layers": [
         {
-          "name": "openseamap",
-          "url": "https://tiles.openseamap.org/seamark/",
+          "name": "main",
+          "url": "https://tiles.openfreemap.org/styles/liberty",
           "useproxy": false,
           "minzoom": 6,
           "maxzoom": 18,
-          "profile": "zxy"
+          "profile": "maplibre"
         }
       ]
     },
@@ -114,7 +114,7 @@
             "sources": {},
             "layers": []
           },
-          "useproxy": false,
+          "update": "https://freenauticalchart.net/vector/fnc-de.pmtiles#charts/fnc-de.pmtiles",
           "minzoom": 6,
           "maxzoom": 18,
           "profile": "plugin_vector"
@@ -136,7 +136,7 @@
             "sources": {},
             "layers": []
           },
-          "useproxy": false,
+          "update": "https://freenauticalchart.net/vector/fnc-nl.pmtiles#charts/fnc-nl.pmtiles",
           "minzoom": 6,
           "maxzoom": 18,
           "profile": "plugin_vector"
@@ -149,7 +149,30 @@
       "layers": [
         {
           "name": "main",
-          "url": "charts/noaa.json",
+          "styleModule": "charts/fnc.mjs",
+          "styleModuleOptions": {
+            "tileurl": "pmtiles://noaa.pmtiles"
+          },
+          "style": {
+            "version": 8,
+            "sources": {},
+            "layers": []
+          },
+          "update": "https://freenauticalchart.net/vector/noaa.pmtiles#charts/noaa.pmtiles",
+          "minzoom": 6,
+          "maxzoom": 18,
+          "profile": "plugin_vector"
+        }
+      ]
+    },
+    {
+      "name": "NV",
+      "icon": "icons/nvcharts.png",
+      "layers": [
+        {
+          "name": "main",
+          "url": "charts/nv.json",
+          "useproxy": false,
           "minzoom": 6,
           "maxzoom": 18,
           "profile": "plugin_vector"
