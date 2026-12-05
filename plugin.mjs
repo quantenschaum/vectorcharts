@@ -1,8 +1,115 @@
-//test plugin
-
 export default async (api) => {
-  const STOREKEYTOGGLE = api.getStoreBaseKey() + ".toggle";
+  const DEV = new URLSearchParams(window.location.search).get("dev") > 0;
+
+  function log(...a) {
+    if (!DEV) return;
+    console.log(
+      "%cVC",
+      "background: blue; color: white; padding: 2px 4px; border-radius: 3px;",
+      ...a,
+    );
+  }
+
   const STOREKEYMAP = api.getStoreBaseKey() + ".map";
+  const STORAGE_KEY = "mapsettings";
+  let activeStorageKey = STORAGE_KEY;
+  const readCurrentFromStorage = () =>
+    api.getLocalStorage(
+      activeStorageKey,
+      activeStorageKey === STORAGE_KEY
+        ? {}
+        : api.getLocalStorage(STORAGE_KEY, {}),
+    );
+  const saveCurrentToStorage = (current) =>
+    api.setLocalStorage(activeStorageKey, current);
+  const resolveStyleResourceUrl = (resourceUrl, baseUrl) => {
+    if (typeof resourceUrl !== "string") return resourceUrl;
+    let protocol = "";
+    let url = resourceUrl;
+    if (url.startsWith("pmtiles://")) {
+      protocol = "pmtiles://";
+      url = url.substring(protocol.length);
+    }
+    if (/^[a-z][a-z\d+.-]*:/i.test(url)) return protocol + url;
+    const resolvedUrl = new URL(url, baseUrl).toString();
+    return (
+      protocol +
+      resolvedUrl.replace(/%7B([^%{}]+)%7D/gi, (match) => {
+        return `{${match.slice(3, -3)}}`;
+      })
+    );
+  };
+  const resolveStyleUrls = (style, baseUrl) => {
+    if (!style || typeof style !== "object") return style;
+    if (style.sprite) {
+      style.sprite = Array.isArray(style.sprite)
+        ? style.sprite.map((sprite) => ({
+            ...sprite,
+            url: resolveStyleResourceUrl(sprite.url, baseUrl),
+          }))
+        : resolveStyleResourceUrl(style.sprite, baseUrl);
+    }
+    if (style.glyphs) {
+      style.glyphs = resolveStyleResourceUrl(style.glyphs, baseUrl);
+    }
+    const resolveSource = (source) => {
+      if (!source || typeof source !== "object") return;
+      if (source.url) {
+        source.url = resolveStyleResourceUrl(source.url, baseUrl);
+      }
+      if (Array.isArray(source.tiles)) {
+        source.tiles = source.tiles.map((tileUrl) =>
+          resolveStyleResourceUrl(tileUrl, baseUrl),
+        );
+      }
+    };
+    if (Array.isArray(style.sources)) {
+      style.sources.forEach(resolveSource);
+    } else if (style.sources && typeof style.sources === "object") {
+      Object.values(style.sources).forEach(resolveSource);
+    }
+    if (Array.isArray(style.imports)) {
+      style.imports.forEach((styleImport) => {
+        if (styleImport.url) {
+          styleImport.url = resolveStyleResourceUrl(styleImport.url, baseUrl);
+        }
+      });
+    }
+    return style;
+  };
+  const normalizeParameters = (params) => {
+    if (!Array.isArray(params)) return [];
+    return params
+      .map((parameter) => {
+        let type = parameter.type;
+        if (!type) {
+          if (typeof parameter.default === "string") type = "STRING";
+          if (typeof parameter.default === "boolean") type = "BOOLEAN";
+          if (typeof parameter.default === "number") type = "NUMBER";
+        }
+        return { ...parameter, type };
+      })
+      .filter((parameter) => parameter.name && parameter.type);
+  };
+  const getParameterValues = (params, current) => {
+    const values = {};
+    for (const parameter of params) {
+      values[parameter.name] = current[parameter.name] ?? parameter.default;
+    }
+    return values;
+  };
+  let styleFunction;
+  let styleFunctionBaseUrl;
+  let styleModuleOptions = {};
+  const getStyleFunctionValues = (current) => ({
+    ...getParameterValues(parameters, current),
+    ...styleModuleOptions,
+  });
+  const getStyleFunctionStyle = (current) =>
+    resolveStyleUrls(
+      styleFunction(getStyleFunctionValues(current)),
+      styleFunctionBaseUrl,
+    );
 
   const name = api.getPluginName();
 
@@ -120,15 +227,14 @@ export default async (api) => {
 
   /* functions to allow the user to adapt map settings
        this includes a widget, a dialog and a user map layer config
-       this uses MapLibre's globalState
-       It will onyl work if the style recognizes those settings,of course.
+       JSON styles use MapLibre's globalState; function styles are regenerated with their settings.
+       It will only work if the style supports those settings, of course.
        If you have multiple styles with different handled options
        you could add this information to the layer options in the chart definitions
        */
   let storeMap = (map) => {};
   let unsetMap = () => {};
-  //parameters that the user can modify
-  //we parse them from the "state" field of the style
+  //parameters that the user can modify, read from style.state or styleFunction.params
   let parameters = [];
   let closefunction;
   if (api.getAvNavVersion() >= 20260115) {
@@ -137,14 +243,16 @@ export default async (api) => {
     storeMap = (map) => {
       console.log(`${name} set map`);
       api.setStoreData(STOREKEYMAP, map);
-      //read the settings we save to loacl storage
+      //read the settings we save to local storage
       const current = readCurrentFromStorage();
-      //remove all that are not in the style any more
+      const supportedParameters = new Set(
+        parameters.map((parameter) => parameter.name),
+      );
       for (let k in current) {
-        if (parameters[k] == undefined) delete current[k];
+        if (!supportedParameters.has(k)) delete current[k];
       }
-      //activate the settings at the map
-      setMapStateValues(current);
+      //Function-based styles are generated with their values before the map is created.
+      if (!styleFunction) setMapStateValues(current);
     };
     //remove the map from the internal store
     //!!important to call to avoid the map remaining active when not being used
@@ -153,6 +261,9 @@ export default async (api) => {
       api.setStoreData(STOREKEYMAP, undefined);
       //reset the parameters
       parameters = [];
+      styleFunction = undefined;
+      styleFunctionBaseUrl = undefined;
+      styleModuleOptions = {};
     };
     //set a global state at the map if it is available
     const setMapStateValue = (name, value) => {
@@ -170,18 +281,9 @@ export default async (api) => {
     const getMapStateValue = (name, defaultv) => {
       const map = api.getStoreData(STOREKEYMAP);
       if (!map) return defaultv;
-      return (map.getGlobalState() || {})[name] || defaultv;
+      return (map.getGlobalState() || {})[name] ?? defaultv;
     };
-    //the name for storing the map settings in the browsers local storage
-    const STORAGE_KEY = "mapsettings";
-    //read the current settings values from the browsers local storage
-    const readCurrentFromStorage = () => {
-      return api.getLocalStorage(STORAGE_KEY, {});
-    };
-    //store the settings values to the browser local storage
-    const saveCurrentToStorage = (current) => {
-      api.setLocalStorage(STORAGE_KEY, current);
-    };
+
     //show a parameter dialog to allow the user to change values
     //will be called by click on the settings widget
     const showDialog = async (ev) => {
@@ -191,9 +293,28 @@ export default async (api) => {
       }
       //collect the current values from the map
       const currentValues = {};
-      for (let p of parameters) {
-        currentValues[p.name] = getMapStateValue(p.name, p.default);
+      if (styleFunction) {
+        Object.assign(
+          currentValues,
+          getParameterValues(parameters, readCurrentFromStorage()),
+        );
+      } else {
+        for (let p of parameters) {
+          currentValues[p.name] = getMapStateValue(p.name, p.default);
+        }
       }
+      const applyValues = (values) => {
+        saveCurrentToStorage(values);
+        if (styleFunction) {
+          const map = api.getStoreData(STOREKEYMAP);
+          if (map) map.setStyle(getStyleFunctionStyle(values));
+        } else {
+          setMapStateValues(values);
+        }
+        for (let k in values) {
+          console.log(`${name} update map set ${k}=${values[k]}`);
+        }
+      };
       //build the list of buttons to show
       //any button be default closes the dialog
       //click handlers will get the current values as second parameter
@@ -202,13 +323,7 @@ export default async (api) => {
         {
           name: "ok",
           onClick: (ev, nv) => {
-            //save the current values to the local storage
-            //and activate them at the map
-            saveCurrentToStorage(nv);
-            setMapStateValues(nv);
-            for (let k in nv) {
-              console.log(`${name} update map set ${k}=${nv[k]}`);
-            }
+            applyValues(nv);
           },
         },
       ];
@@ -229,9 +344,9 @@ export default async (api) => {
           buttons.splice(0, 0, {
             name: "DBReset",
             onClick: (ev) => {
+              applyValues(defaults);
               return defaults;
             },
-            close: false,
           });
         }
       }
@@ -241,7 +356,6 @@ export default async (api) => {
         values: currentValues,
         buttons: buttons,
         onClose: () => {
-          api.setStoreData(STOREKEYTOGGLE, false);
           closefunction = undefined;
         },
       };
@@ -254,12 +368,10 @@ export default async (api) => {
         longText: "Map Settings",
         icon: "compass.svg",
         storeKeys: {
-          toggle: STOREKEYTOGGLE,
           visible: STOREKEYMAP,
         },
         updateFunction: (state) => {
           return {
-            toggle: state.toggle,
             visible: !!state.visible,
           };
         },
@@ -271,45 +383,80 @@ export default async (api) => {
   //register a map layer with the name plugin_freenautical
   //options are the parameters of the layer definition
   //when you regsiter the charts
-  api.registerUserMapLayer("maplibreVector", "vector", async (options) => {
-    if (options && options.maplibre) {
-      //parse the state parameters from the style
-      //to show a dialog to the user for modifying them
-      //it uses some additional values type,description, list from the state entry
-      //that are not defined by the maplibre style spec
-      //but will work without them if the type of the default is number|string|boolean
-      const style = options.maplibre.style;
-      if (style.state) {
-        for (let k in style.state) {
-          let v = style.state[k].default;
-          let type = style.state[k].type;
-          let list = style.state[k].list;
-          let description = style.state[k].description;
-          if (!type) {
-            if (typeof v == "string") type = "STRING";
-            if (typeof v == "boolean") type = "BOOLEAN";
-            if (typeof v == "number") type = "NUMBER";
+  api.registerUserMapLayer(
+    "maplibreVector",
+    "vector",
+    async (options, context, chartOptions) => {
+      log("UML", options, context, chartOptions);
+      parameters = [];
+      styleFunction = undefined;
+      styleFunctionBaseUrl = undefined;
+      styleModuleOptions =
+        options?.styleModuleOptions &&
+        typeof options.styleModuleOptions === "object" &&
+        !Array.isArray(options.styleModuleOptions)
+          ? options.styleModuleOptions
+          : {};
+      const style = options?.maplibre?.style;
+      const styleModule = options?.styleModule;
+      const styleModuleUrl =
+        typeof styleModule === "string" && styleModule
+          ? new URL(styleModule, api.getBaseUrl())
+          : undefined;
+      styleFunctionBaseUrl = styleModuleUrl;
+      const settingsID = `${chartOptions?.name || "chart"}.${options?.name || "layer"}`;
+      activeStorageKey = `${STORAGE_KEY}.${encodeURIComponent(settingsID)}`;
+      let updatedMapLibreOptions;
+      if (options && options.maplibre) {
+        if (styleModuleUrl) {
+          styleModuleUrl.searchParams.set("avnavReload", Date.now());
+          const styleModule = await import(styleModuleUrl.toString());
+          styleFunction = styleModule.default;
+          if (typeof styleFunction !== "function") {
+            throw new Error(
+              `Map style module ${styleModuleUrl} must have a default style function`,
+            );
           }
-          if (type) {
-            parameters.push({
-              name: k,
-              type: type,
-              default: v,
-              list: list,
-              description: description,
-            });
+          parameters = normalizeParameters(styleFunction.params);
+          updatedMapLibreOptions = {
+            ...options.maplibre,
+            style: getStyleFunctionStyle(readCurrentFromStorage()),
+          };
+        } else if (style && style.state) {
+          // Style-state metadata describes the settings exposed for JSON styles.
+          for (let k in style.state) {
+            let v = style.state[k].default;
+            let type = style.state[k].type;
+            let list = style.state[k].list;
+            let description = style.state[k].description;
+            if (!type) {
+              if (typeof v == "string") type = "STRING";
+              if (typeof v == "boolean") type = "BOOLEAN";
+              if (typeof v == "number") type = "NUMBER";
+            }
+            if (type) {
+              parameters.push({
+                name: k,
+                type: type,
+                default: v,
+                list: list,
+                description: description,
+              });
+            }
           }
         }
       }
-    }
-    return {
-      featureListFormatter: (featureList, point, context) =>
-        featureListFormatter(featureList, point),
-      loadCallback: (map, context) => {
-        console.log("map libre loaded", map);
-        storeMap(map);
-      },
-      finalizeFunction: (context) => unsetMap(),
-    };
-  });
+      return {
+        ...(updatedMapLibreOptions
+          ? { options: { maplibre: updatedMapLibreOptions } }
+          : {}),
+        // featureListFormatter: (featureList, point, context) => featureListFormatter(featureList, point),
+        loadCallback: (map, context) => {
+          console.log("map libre loaded", map);
+          storeMap(map);
+        },
+        finalizeFunction: (context) => unsetMap(),
+      };
+    },
+  );
 };

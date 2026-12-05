@@ -1,13 +1,55 @@
 {
-  "version": "20261109",
+  "version": "0.2.0",
   "description": "plugin for vector charts",
   "charts": [
     {
-      "name": "🇩🇪 FNC-DE (online)",
+      "name": "OFM ⚡",
+      "icon": "icons/ofm.jpg",
+      "layers": [
+        {
+          "name": "openseamap",
+          "url": "https://tiles.openseamap.org/seamark/",
+          "useproxy": false,
+          "minzoom": 6,
+          "maxzoom": 18,
+          "profile": "zxy"
+        }
+      ]
+    },
+    {
+      "name": "OpenWaters ⚡",
+      "icon": "icons/openwaters.svg",
+      "layers": [
+        {
+          "name": "main",
+          "url": "https://tiles.openwaters.io/seamap/style.json",
+          "useproxy": false,
+          "minzoom": 6,
+          "maxzoom": 18,
+          "profile": "maplibre"
+        }
+      ]
+    },
+    {
+      "name": "Seekarte.org ⚡",
+      "icon": "icons/seekarte.png",
+      "layers": [
+        {
+          "name": "main",
+          "url": "charts/seekarte.json",
+          "useproxy": false,
+          "minzoom": 6,
+          "maxzoom": 18,
+          "profile": "maplibre"
+        }
+      ]
+    },
+    {
+      "name": "🇩🇪 FNC-DE ⚡",
       "icon": "compass.svg",
       "layers": [
         {
-          "name": "bsh",
+          "name": "main",
           "url": "https://freenauticalchart.net/vector/fnc-de.json",
           "useproxy": false,
           "minzoom": 6,
@@ -17,11 +59,11 @@
       ]
     },
     {
-      "name": "🇳🇱 FNC-NL (online)",
+      "name": "🇳🇱 FNC-NL ⚡",
       "icon": "compass.svg",
       "layers": [
         {
-          "name": "bsh",
+          "name": "main",
           "url": "https://freenauticalchart.net/vector/fnc-nl.json",
           "useproxy": false,
           "minzoom": 6,
@@ -31,7 +73,7 @@
       ]
     },
     {
-      "name": "🇺🇸 FNC-US (online)",
+      "name": "🇺🇸 FNC-US ⚡",
       "icon": "compass.svg",
       "layers": [
         {
@@ -63,7 +105,16 @@
       "layers": [
         {
           "name": "main",
-          "url": "charts/fnc-de.json",
+          "styleModule": "charts/fnc.mjs",
+          "styleModuleOptions": {
+            "tileurl": "pmtiles://fnc-de.pmtiles"
+          },
+          "style": {
+            "version": 8,
+            "sources": {},
+            "layers": []
+          },
+          "useproxy": false,
           "minzoom": 6,
           "maxzoom": 18,
           "profile": "plugin_vector"
@@ -76,7 +127,16 @@
       "layers": [
         {
           "name": "main",
-          "url": "charts/fnc-nl.json",
+          "styleModule": "charts/fnc.mjs",
+          "styleModuleOptions": {
+            "tileurl": "pmtiles://fnc-nl.pmtiles"
+          },
+          "style": {
+            "version": 8,
+            "sources": {},
+            "layers": []
+          },
+          "useproxy": false,
           "minzoom": 6,
           "maxzoom": 18,
           "profile": "plugin_vector"
