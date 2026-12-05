@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (2026-12-05)
 
 - Add a reusable FNC style module for the offline DE, NL, and US charts, with each layer selecting its PMTiles archive through `styleModuleOptions.tileurl`.
 - Add style-module parameter controls and per-layer fixed options. Resolve relative style resources on initial load and whenever the style is regenerated.
