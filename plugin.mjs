@@ -119,14 +119,7 @@ export default async (api) => {
     if (base.endsWith("/")) base = base.slice(0, -1);
     const query = new URLSearchParams({ url: updateUrl, action });
     const controller = new AbortController();
-    const timeout =
-      action === "size"
-        ? 7000
-        : action === "exists" || action === "sequence"
-          ? 10000
-          : action === "check"
-            ? 70000
-            : 1800000;
+    const timeout = action === "download" ? 1800000 : 70000;
     const timer = setTimeout(() => controller.abort(), timeout);
     let response;
     try {
@@ -147,17 +140,29 @@ export default async (api) => {
     }
     return result;
   };
+  const normalizeUpdateCheck = (result) => {
+    if (typeof result.present === "boolean") return result;
+    return {
+      ...result,
+      present: result.localMissing !== true,
+      currentSizeBytes: result.currentSizeBytes ?? null,
+      onlineSizeBytes: result.onlineSizeBytes ?? result.sizeBytes ?? null,
+      onlineDate: result.onlineDate ?? result.newDate ?? null,
+      updateNeeded: result.available ?? (result.localMissing ? true : null),
+      remoteCheckSucceeded: result.remoteCheckSucceeded ?? true,
+    };
+  };
   const promptForMissingUpdate = async (updateUrl, activationId) => {
     if (activationId !== activeActivationId || activationPromptedUrl === updateUrl) return;
     activationPromptedUrl = updateUrl;
     try {
-      const presence = await requestUpdate(updateUrl, "exists");
+      const check = normalizeUpdateCheck(await requestUpdate(updateUrl, "check"));
       if (activationId !== activeActivationId) return;
-      if (presence.present) {
+      if (check.present) {
         activationPromptedUrl = undefined;
         return;
       }
-      await startUpdateFlow(updateUrl);
+      await startUpdateFlow(updateUrl, undefined, check, false);
     } catch (error) {
       if (activationId === activeActivationId) activationPromptedUrl = undefined;
       log("chart file presence check failed", error);
@@ -337,7 +342,12 @@ export default async (api) => {
       return (map.getGlobalState() || {})[name] ?? defaultv;
     };
 
-    startUpdateFlow = async (updateUrl, ev) => {
+    startUpdateFlow = async (
+      updateUrl,
+      ev,
+      initialCheck,
+      showCurrentStatus = true,
+    ) => {
       const showResult = (text) =>
         api.showDialog(
           {
@@ -352,50 +362,57 @@ export default async (api) => {
         closeProgress = await api.showDialog(
           {
             title: "Chart update",
-            text: "Checking chart availability and estimated download size...",
+            text: "Checking local chart and online update details...",
             buttons: [{ name: "cancel", shortText: "Close" }],
           },
           ev,
         );
-        const check = await requestUpdate(updateUrl, "check");
-        let sizeBytes = check.sizeBytes;
-        let newFileDate = check.newDate;
-        if (check.localMissing) {
-          try {
-            const estimate = await requestUpdate(updateUrl, "size");
-            sizeBytes = estimate.sizeBytes;
-            newFileDate = estimate.newDate;
-          } catch {
-            sizeBytes = null;
-            newFileDate = null;
-          }
-        }
+        const check = normalizeUpdateCheck(
+          initialCheck || (await requestUpdate(updateUrl, "check")),
+        );
         if (typeof closeProgress === "function") closeProgress();
         closeProgress = undefined;
-        const currentDate =
-          check.currentDate || (check.localMissing ? "not installed" : "unavailable");
-        const newDate = newFileDate || "unavailable";
-        if (!check.available) {
+        const describeMetadata = (label, date, sizeBytes) => {
+          const details = [];
+          if (date) details.push(date);
+          if (Number.isFinite(sizeBytes)) {
+            details.push(`${(sizeBytes / 1000000).toFixed(1)} MB`);
+          }
+          return details.length ? `${label} ${details.join(", ")}` : undefined;
+        };
+        const metadata = [
+          check.present
+            ? describeMetadata("local", check.currentDate, check.currentSizeBytes)
+            : undefined,
+          describeMetadata("online", check.onlineDate, check.onlineSizeBytes),
+        ].filter(Boolean);
+        const metadataText = metadata.length ? ` (${metadata.join("; ")})` : "";
+        if (!check.remoteCheckSucceeded) {
+          const localStatus = check.present
+            ? "A local chart file is installed."
+            : "No local chart file is installed; an update is needed.";
+          await showResult(
+            `${localStatus}${metadataText} ${check.message || "Could not check the update server."}`,
+          );
+          return;
+        }
+        if (check.updateNeeded === false) {
+          if (!showCurrentStatus) return;
           const currentMessage = (check.message || "The chart is already up to date.").replace(
             /\.$/,
             "",
           );
-          await showResult(`${currentMessage} (${currentDate}).`);
+          await showResult(`${currentMessage}${metadataText}.`);
           return;
         }
-        const metadata = [];
-        if (check.localMissing) {
-          if (newDate !== "unavailable") metadata.push(`new ${newDate}`);
-        } else if (newDate !== "unavailable") {
-          metadata.push(`current ${currentDate} → new ${newDate}`);
+        if (check.updateNeeded === null) {
+          const currentMessage = (
+            check.message || "Could not determine whether a chart update is available."
+          ).replace(/\.$/, "");
+          await showResult(`${currentMessage}${metadataText}.`);
+          return;
         }
-        if (Number.isFinite(sizeBytes)) {
-          metadata.push(`${(sizeBytes / 1000000).toFixed(1)} MB`);
-        }
-        const metadataText = metadata.length ? ` (${metadata.join(", ")})` : "";
-        const confirmationText = check.localMissing
-          ? `No local chart file is installed${metadataText}. Download it now?`
-          : `A newer chart file is available${metadataText}. Download it now?`;
+        const confirmationText = `${check.message || "A chart update is available."}${metadataText} Download it now?`;
         let closeConfirmation;
         closeConfirmation = await api.showDialog(
           {
@@ -410,7 +427,9 @@ export default async (api) => {
                   if (typeof closeConfirmation === "function") closeConfirmation();
                   try {
                     const result = await requestUpdate(updateUrl, "download");
-                    await showResult(result.message || "Chart download completed.");
+                    await showResult(
+                      `${result.message || "Chart download completed."} Please reload the chart to use the downloaded file.`,
+                    );
                   } catch (error) {
                     await showResult(`Download failed: ${error.message}`);
                   }
@@ -607,14 +626,6 @@ export default async (api) => {
       return {
         ...(updatedMapLibreOptions
           ? { options: { maplibre: updatedMapLibreOptions } }
-          : {}),
-        ...(layerUpdateUrl
-          ? {
-              sequenceFunction: async () => {
-                const result = await requestUpdate(layerUpdateUrl, "sequence");
-                return result.sequence;
-              },
-            }
           : {}),
         // featureListFormatter: (featureList, point, context) => featureListFormatter(featureList, point),
         loadCallback: (map, context) => {

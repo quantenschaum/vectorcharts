@@ -4,7 +4,8 @@
 
 - Support reusable function-based MapLibre styles with per-layer options and correct resolution of relative style resources.
 - Add configurable, persisted style settings and a consistent Map Settings interface for module-based and JSON styles.
-- Add a safe data-update workflow that prompts for missing local data on layer activation, compares local and remote dates, shows available size/date metadata, requests confirmation, atomically installs newer data, and uses AvNav's chart sequence mechanism to reload it.
+- Add a safe data-update workflow with one check for local and online file state, size, and date; preserve local status when the update server is unavailable; and request confirmation before atomically installing newer data.
+- Stop polling the chart sequence after downloads; the success dialog now asks the user to reload the chart.
 - Improve the online/offline vector chart configuration and provide checks for the plugin's JavaScript and Python code.
 
 ## 0.1.0 (2026-11-09)

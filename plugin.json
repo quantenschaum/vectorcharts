@@ -164,20 +164,6 @@
           "profile": "plugin_vector"
         }
       ]
-    },
-    {
-      "name": "NV",
-      "icon": "icons/nvcharts.png",
-      "layers": [
-        {
-          "name": "main",
-          "url": "charts/nv.json",
-          "useproxy": false,
-          "minzoom": 6,
-          "maxzoom": 18,
-          "profile": "plugin_vector"
-        }
-      ]
     }
   ]
 }
