@@ -97,7 +97,13 @@ A layer can declare an `update` URL. A single check reports whether the local fi
 
 Relative sprite, glyph, source URL/tile, and imported-style URLs returned by a style module are resolved against the module URL. This applies both when the style is first created and when settings regenerate it, so a relative value such as `sprite: "icons"` continues to work after a dialog change. Absolute URLs and the `pmtiles://` protocol are preserved, as are MapLibre URL-template placeholders such as `{z}` and `{fontstack}`. For a PMTiles source, include the protocol, for example `url: "pmtiles://chart.pmtiles"`.
 
-Regular JSON/YAML styles remain supported: AvNav loads and parses the style document, and the plugin reads dialog parameters from its `state` entries. Module styles use the function's `params` array instead. The server reads chart definitions from `plugin.json` when the plugin starts, so restart AvNav after changing chart definitions there; the module itself is imported when the chart layer is activated.
+#### Generated missing symbols
+
+A layer can set `symbolModule` to a module whose default export generates images for MapLibre's missing-style-image resolver. Its signature is `imageGenerator(id)`: it returns either `null` for an unsupported ID or an image object containing `width`, `height`, `data`, and optional `pixelRatio`. The plugin registers returned images with `map.addImage`. For example, Seekarte uses `"symbolModule": "charts/symbols.mjs"`.
+
+The resolver is attached from `loadCallback`, after MapLibre's initial load. If symbols were already requested before registration, the plugin includes a commented `map.setStyle(map.getStyle(), { diff: false })` workaround; enabling it forces a style/source reload so MapLibre requests those images again.
+
+Regular JSON/YAML styles remain supported: AvNav loads and parses the style document, and the plugin reads dialog parameters from its `state` entries. Module styles use the function's `params` array instead. The server reads chart definitions from `plugin.json` when the plugin starts, so restart AvNav after changing chart definitions there; the modules themselves are imported when the chart layer is activated.
 
 ## Building
 

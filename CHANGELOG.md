@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add optional per-layer `symbolModule` generators for MapLibre missing style images.
+
 ## 0.2.0 (2026-12-05)
 
 - Support reusable function-based MapLibre styles with per-layer options and correct resolution of relative style resources.

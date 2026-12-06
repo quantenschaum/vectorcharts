@@ -178,7 +178,7 @@ export default async (api) => {
 
   const name = api.getPluginName();
 
-  console.log(`${name} plugin loaded`);
+  log(`${name} plugin loaded`);
 
   //helper to sort found features by their distance to the click point
   const computeDistance = (allFeatures, point) => {
@@ -306,7 +306,7 @@ export default async (api) => {
     //save the map to the internal store to make it accessible
     //by widgets and to trigger widget re-render
     storeMap = (map) => {
-      console.log(`${name} set map`);
+      log(`${name} set map`);
       api.setStoreData(STOREKEYMAP, map);
       //read the settings we save to local storage
       const current = readCurrentFromStorage();
@@ -322,7 +322,7 @@ export default async (api) => {
     //remove the map from the internal store
     //!!important to call to avoid the map remaining active when not being used
     unsetMap = () => {
-      console.log(`${name} unset map`);
+      log(`${name} unset map`);
       api.setStoreData(STOREKEYMAP, undefined);
       //reset the parameters
       parameters = [];
@@ -485,7 +485,7 @@ export default async (api) => {
           setMapStateValues(values);
         }
         for (let k in values) {
-          console.log(`${name} update map set ${k}=${values[k]}`);
+          log(`${name} update map set ${k}=${values[k]}`);
         }
       };
       //build the list of buttons to show
@@ -554,8 +554,7 @@ export default async (api) => {
         updateFunction: (state) => {
           return {
             visible:
-              !!state.visible &&
-              (parameters.length > 0 || !!activeUpdateUrl),
+              !!state.visible && (parameters.length > 0 || !!activeUpdateUrl),
           };
         },
         onClick: async (ev) => await showDialog(ev),
@@ -576,6 +575,8 @@ export default async (api) => {
           ? options.update
           : undefined;
       const activationId = ++activeActivationId;
+      let activatedMap;
+      let symbolFunction;
       activeUpdateUrl = layerUpdateUrl;
       activationPromptedUrl = undefined;
       parameters = [];
@@ -594,13 +595,28 @@ export default async (api) => {
         typeof styleModule === "string" && styleModule
           ? new URL(styleModule, api.getBaseUrl())
           : undefined;
+      const symbolModule = options?.symbolModule;
+      const symbolModuleUrl =
+        typeof symbolModule === "string" && symbolModule
+          ? new URL(symbolModule, api.getBaseUrl())
+          : undefined;
       styleFunctionBaseUrl = styleModuleUrl;
       const settingsID = `${chartOptions?.name || "chart"}.${options?.name || "layer"}`;
       activeStorageKey = `${STORAGE_KEY}.${encodeURIComponent(settingsID)}`;
       let updatedMapLibreOptions;
       if (options && options.maplibre) {
+        if (symbolModuleUrl) {
+          symbolModuleUrl.searchParams.set("t", Date.now());
+          const symbolModule = await import(symbolModuleUrl.toString());
+          symbolFunction = symbolModule.default;
+          if (typeof symbolFunction !== "function") {
+            throw new Error(
+              `Map symbol module ${symbolModuleUrl} must have a default image function`,
+            );
+          }
+        }
         if (styleModuleUrl) {
-          styleModuleUrl.searchParams.set("avnavReload", Date.now());
+          styleModuleUrl.searchParams.set("t", Date.now());
           const styleModule = await import(styleModuleUrl.toString());
           styleFunction = styleModule.default;
           if (typeof styleFunction !== "function") {
@@ -646,10 +662,34 @@ export default async (api) => {
           : {}),
         // featureListFormatter: (featureList, point, context) => featureListFormatter(featureList, point),
         loadCallback: (map, context) => {
-          console.log("map libre loaded", map);
+          log("map libre loaded", map);
+          activatedMap = map;
+          if (symbolFunction) {
+            log("SF", symbolFunction);
+            if (typeof map.setMissingStyleImageResolver === "function") {
+              map.setMissingStyleImageResolver(async (id) => {
+                const img = await symbolFunction(id);
+                if (!img || map.hasImage(id)) return;
+                const { pixelRatio = 1, ...imageData } = img;
+                map.addImage(id, imageData, { pixelRatio });
+              });
+              // workaround to reload the style to activate image resolver
+              map.setStyle(map.getStyle(), { diff: false });
+            } else {
+              console.warn(
+                `MapLibre does not support a missing style image resolver; symbols from ${symbolModuleUrl} are unavailable`,
+              );
+            }
+          }
           storeMap(map);
         },
         finalizeFunction: (context) => {
+          if (
+            typeof activatedMap?.setMissingStyleImageResolver === "function"
+          ) {
+            activatedMap.setMissingStyleImageResolver(null);
+          }
+          activatedMap = undefined;
           if (activeActivationId === activationId) {
             activeUpdateUrl = undefined;
             activationPromptedUrl = undefined;

@@ -7,8 +7,6 @@ build: vectorcharts
 
 vectorcharts: $(wildcard plugin.* charts/*)
 	rm -rf $@
-	# mkdir $@
-	# cp -r ./* $@ || true
 	rsync -hrtl ./* $@ --exclude *.pmtiles --exclude extra/ --exclude __*
 
 clean:
@@ -37,28 +35,13 @@ us: charts/noaa.pmtiles
 charts/seekarte.mjs:
 	wget -O $@ https://seekarte.org/js/style.js
 	sed -i 's/export function buildStyle/export default function buildStyle/' $@
-	# @printf '%s\n' \
-	# 	'const style = buildStyle({' \
-	# 	'  theme: "day",' \
-	# 	'  safety: 2,' \
-	# 	'  rockSafety: null,' \
-	# 	'  prefix: "day:",' \
-	# 	'  base: "https://seekarte.org",' \
-	# 	'  pmtiles: false,' \
-	# 	'  layers: {' \
-	# 	'    areas: true,' \
-	# 	'    contours: true,' \
-	# 	'    labels: true,' \
-	# 	'    land: true,' \
-	# 	'    sectors: true,' \
-	# 	'    soundings: true,' \
-	# 	'  },' \
-	# 	'});' \
-	# 	'' \
-	# 	'console.log(JSON.stringify(style, null, 2));' >> "$@"
 
-seekarte: seekarte.js
-	node $< > charts/seekarte.json
+charts/symbols.mjs: seekarte.style.mjs
+	wget -O $@ https://seekarte.org/js/symbols.js
+	cat $< >> $@
+
+seekarte:
+	make -B charts/seekarte.mjs charts/symbols.mjs
 
 check: check-js check-py
 

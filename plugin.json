@@ -53,6 +53,7 @@
               "soundings": true
             }
           },
+          "symbolModule": "charts/symbols.mjs",
           "style": {
             "version": 8,
             "sources": {},
