@@ -1,4 +1,21 @@
 SHELL=/bin/bash
+VERSION=$(shell jq -r .version plugin.json)
+
+build: vectorcharts
+	rm  -f vectorcharts-$(VERSION).zip
+	zip -r vectorcharts-$(VERSION).zip $<
+
+vectorcharts: $(wildcard plugin.* charts/*)
+	rm -rf $@
+	# mkdir $@
+	# cp -r ./* $@ || true
+	rsync -hrtl ./* $@ --exclude *.pmtiles --exclude extra/ --exclude __*
+
+clean:
+	rm -rf *.zip vectorcharts
+
+cleaner: clean
+	rm -f charts/*.pmtiles
 
 update:
 	make -B de nl
@@ -17,44 +34,31 @@ de: charts/fnc-de.pmtiles
 nl: charts/fnc-nl.pmtiles
 us: charts/noaa.pmtiles
 
-seekarte.js:
+charts/seekarte.mjs:
 	wget -O $@ https://seekarte.org/js/style.js
-	@printf '%s\n' \
-		'const style = buildStyle({' \
-		'  theme: "day",' \
-		'  safety: 2,' \
-		'  rockSafety: null,' \
-		'  prefix: "day:",' \
-		'  base: "https://seekarte.org",' \
-		'  pmtiles: false,' \
-		'  layers: {' \
-		'    areas: true,' \
-		'    contours: true,' \
-		'    labels: true,' \
-		'    land: true,' \
-		'    sectors: true,' \
-		'    soundings: true,' \
-		'  },' \
-		'});' \
-		'' \
-		'console.log(JSON.stringify(style, null, 2));' >> "$@"
+	sed -i 's/export function buildStyle/export default function buildStyle/' $@
+	# @printf '%s\n' \
+	# 	'const style = buildStyle({' \
+	# 	'  theme: "day",' \
+	# 	'  safety: 2,' \
+	# 	'  rockSafety: null,' \
+	# 	'  prefix: "day:",' \
+	# 	'  base: "https://seekarte.org",' \
+	# 	'  pmtiles: false,' \
+	# 	'  layers: {' \
+	# 	'    areas: true,' \
+	# 	'    contours: true,' \
+	# 	'    labels: true,' \
+	# 	'    land: true,' \
+	# 	'    sectors: true,' \
+	# 	'    soundings: true,' \
+	# 	'  },' \
+	# 	'});' \
+	# 	'' \
+	# 	'console.log(JSON.stringify(style, null, 2));' >> "$@"
 
-seekarte:
-
-	node seekarte.js > charts/seekarte.json
-
-vectorcharts:
-	rm -rf $@
-	mkdir $@
-	cp -r ./* $@ || true
-
-build: plugin.json vectorcharts
-	zip -r vectorcharts-$(shell jq -r .version $<).zip vectorcharts
-	rm -rf vectorcharts
-
-new-version: plugin.json
-	jq ".version=\"$(shell date +%Y%m%d)\"" $< > $<-
-	mv $<- $<
+seekarte: seekarte.js
+	node $< > charts/seekarte.json
 
 check: check-js check-py
 
@@ -68,9 +72,3 @@ check-py: $(wildcard *.py)
 	python3 -m ruff check --ignore E501 $^
 	python3 -m flake8 --jobs=1 --ignore=E501,W503 $^
 	mypy --ignore-missing-imports $^
-
-clean:
-	rm -f *.zip
-
-cleaner: clean
-	rm -f charts/*.pmtiles

@@ -153,10 +153,16 @@ export default async (api) => {
     };
   };
   const promptForMissingUpdate = async (updateUrl, activationId) => {
-    if (activationId !== activeActivationId || activationPromptedUrl === updateUrl) return;
+    if (
+      activationId !== activeActivationId ||
+      activationPromptedUrl === updateUrl
+    )
+      return;
     activationPromptedUrl = updateUrl;
     try {
-      const check = normalizeUpdateCheck(await requestUpdate(updateUrl, "check"));
+      const check = normalizeUpdateCheck(
+        await requestUpdate(updateUrl, "check"),
+      );
       if (activationId !== activeActivationId) return;
       if (check.present) {
         activationPromptedUrl = undefined;
@@ -164,7 +170,8 @@ export default async (api) => {
       }
       await startUpdateFlow(updateUrl, undefined, check, false);
     } catch (error) {
-      if (activationId === activeActivationId) activationPromptedUrl = undefined;
+      if (activationId === activeActivationId)
+        activationPromptedUrl = undefined;
       log("chart file presence check failed", error);
     }
   };
@@ -382,7 +389,11 @@ export default async (api) => {
         };
         const metadata = [
           check.present
-            ? describeMetadata("local", check.currentDate, check.currentSizeBytes)
+            ? describeMetadata(
+                "local",
+                check.currentDate,
+                check.currentSizeBytes,
+              )
             : undefined,
           describeMetadata("online", check.onlineDate, check.onlineSizeBytes),
         ].filter(Boolean);
@@ -398,16 +409,16 @@ export default async (api) => {
         }
         if (check.updateNeeded === false) {
           if (!showCurrentStatus) return;
-          const currentMessage = (check.message || "The chart is already up to date.").replace(
-            /\.$/,
-            "",
-          );
+          const currentMessage = (
+            check.message || "The chart is already up to date."
+          ).replace(/\.$/, "");
           await showResult(`${currentMessage}${metadataText}.`);
           return;
         }
         if (check.updateNeeded === null) {
           const currentMessage = (
-            check.message || "Could not determine whether a chart update is available."
+            check.message ||
+            "Could not determine whether a chart update is available."
           ).replace(/\.$/, "");
           await showResult(`${currentMessage}${metadataText}.`);
           return;
@@ -424,7 +435,8 @@ export default async (api) => {
                 name: "download",
                 shortText: "Download",
                 onClick: async () => {
-                  if (typeof closeConfirmation === "function") closeConfirmation();
+                  if (typeof closeConfirmation === "function")
+                    closeConfirmation();
                   try {
                     const result = await requestUpdate(updateUrl, "download");
                     await showResult(
@@ -541,7 +553,9 @@ export default async (api) => {
         },
         updateFunction: (state) => {
           return {
-            visible: !!state.visible,
+            visible:
+              !!state.visible &&
+              (parameters.length > 0 || !!activeUpdateUrl),
           };
         },
         onClick: async (ev) => await showDialog(ev),
@@ -573,6 +587,7 @@ export default async (api) => {
         !Array.isArray(options.styleModuleOptions)
           ? options.styleModuleOptions
           : {};
+      log("SMO", styleModuleOptions);
       const style = options?.maplibre?.style;
       const styleModule = options?.styleModule;
       const styleModuleUrl =
@@ -594,6 +609,7 @@ export default async (api) => {
             );
           }
           parameters = normalizeParameters(styleFunction.params);
+          log("style", getStyleFunctionStyle(readCurrentFromStorage()));
           updatedMapLibreOptions = {
             ...options.maplibre,
             style: getStyleFunctionStyle(readCurrentFromStorage()),
@@ -622,7 +638,8 @@ export default async (api) => {
           }
         }
       }
-      if (layerUpdateUrl) void promptForMissingUpdate(layerUpdateUrl, activationId);
+      if (layerUpdateUrl)
+        void promptForMissingUpdate(layerUpdateUrl, activationId);
       return {
         ...(updatedMapLibreOptions
           ? { options: { maplibre: updatedMapLibreOptions } }
