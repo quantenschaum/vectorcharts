@@ -32,11 +32,12 @@ de: charts/fnc-de.pmtiles
 nl: charts/fnc-nl.pmtiles
 us: charts/noaa.pmtiles
 
-charts/seekarte.mjs:
+charts/seekarte.mjs: seekarte.style.js
 	wget -O $@ https://seekarte.org/js/style.js
 	sed -i 's/export function buildStyle/export default function buildStyle/' $@
+	cat $< >> $@
 
-charts/symbols.mjs: seekarte.style.mjs
+charts/symbols.mjs: seekarte.symbols.js
 	wget -O $@ https://seekarte.org/js/symbols.js
 	cat $< >> $@
 

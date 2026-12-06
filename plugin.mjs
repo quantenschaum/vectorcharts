@@ -103,8 +103,8 @@ export default async (api) => {
   let styleFunctionBaseUrl;
   let styleModuleOptions = {};
   const getStyleFunctionValues = (current) => ({
-    ...getParameterValues(parameters, current),
     ...styleModuleOptions,
+    ...getParameterValues(parameters, current),
   });
   const getStyleFunctionStyle = (current) =>
     resolveStyleUrls(
