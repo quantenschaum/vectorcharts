@@ -11,6 +11,8 @@ from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from time import sleep, time
 
+__version__ = "dev"
+
 sys.path.insert(0, os.path.dirname(__file__))
 
 
@@ -51,7 +53,6 @@ try:
 except ImportError:
     pass
 
-__version__ = "dev"
 CONFIG = [
     {
         "name": "foo",

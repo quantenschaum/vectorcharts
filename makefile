@@ -1,5 +1,5 @@
 SHELL=/bin/bash
-VERSION=$(shell jq -r .version plugin.json)
+VERSION=$(shell grep version pyproject.toml | cut -d' ' -f3)
 
 build: vectorcharts
 	rm  -f vectorcharts-$(VERSION).zip
@@ -8,6 +8,8 @@ build: vectorcharts
 vectorcharts: $(wildcard plugin.* charts/*)
 	rm -rf $@
 	rsync -hrtl ./* $@ --exclude *.pmtiles --exclude extra/ --exclude __*
+	sed -i "s/^__version__.*/__version__ = \"$(VERSION)\"/" $@/plugin.py
+	sed -i "s/\(.*\"version\":\).*\"/\1 \"$(VERSION)\"/" $@/plugin.json
 
 clean:
 	rm -rf *.zip vectorcharts

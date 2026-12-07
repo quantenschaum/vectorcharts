@@ -1,0 +1,7 @@
+[project]
+name = "vectorcharts"
+version = "0.2.0"
+description = "vector charts plugin for avnav"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
