@@ -103,8 +103,8 @@ export default async (api) => {
   let styleFunctionBaseUrl;
   let styleModuleOptions = {};
   const getStyleFunctionValues = (current) => ({
-    ...styleModuleOptions,
     ...getParameterValues(parameters, current),
+    ...styleModuleOptions,
   });
   const getStyleFunctionStyle = (current) =>
     resolveStyleUrls(
@@ -624,7 +624,9 @@ export default async (api) => {
               `Map style module ${styleModuleUrl} must have a default style function`,
             );
           }
-          parameters = normalizeParameters(styleFunction.params);
+          parameters = normalizeParameters(styleFunction.params).filter(
+            (parameter) => !Object.hasOwn(styleModuleOptions, parameter.name),
+          );
           log("style", getStyleFunctionStyle(readCurrentFromStorage()));
           updatedMapLibreOptions = {
             ...options.maplibre,

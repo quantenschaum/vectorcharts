@@ -28,6 +28,24 @@ def exception(e):
     raise e
 
 
+def validate_chart_layer_names():
+    plugin_json = os.path.join(os.path.dirname(__file__), "plugin.json")
+    with open(plugin_json, encoding="utf-8") as chart_file:
+        charts = json.load(chart_file).get("charts", [])
+
+    for chart in charts:
+        layer_names = set()
+        for layer in chart.get("layers", []):
+            layer_name = layer.get("name")
+            if not isinstance(layer_name, str) or not layer_name:
+                continue
+            if layer_name in layer_names:
+                raise ValueError(
+                    f"Duplicate layer name {layer_name!r} in chart {chart.get('name')!r}"
+                )
+            layer_names.add(layer_name)
+
+
 try:
     from avnav_api import AVNApi
 except ImportError:
@@ -52,6 +70,7 @@ def slist(items):
 class Plugin:
     @classmethod
     def pluginInfo(cls):
+        validate_chart_layer_names()
         return {
             "description": "vector charts based on maplibre",
             "version": __version__,
@@ -78,9 +97,17 @@ class Plugin:
         log(url, args)
         if url == "update":
             values = args.get("url", [])
-            update_url = values[0] if isinstance(values, (list, tuple)) and len(values) == 1 else values
+            update_url = (
+                values[0]
+                if isinstance(values, (list, tuple)) and len(values) == 1
+                else values
+            )
             actions = args.get("action", ["check"])
-            action = actions[0] if isinstance(actions, (list, tuple)) and len(actions) == 1 else actions
+            action = (
+                actions[0]
+                if isinstance(actions, (list, tuple)) and len(actions) == 1
+                else actions
+            )
             if not isinstance(update_url, str) or not update_url:
                 return {"status": "error", "message": "Missing update URL."}
             if action not in ("check", "download"):
@@ -92,15 +119,24 @@ class Plugin:
                     return self.downloadUpdate(update_url)
                 except urllib.error.HTTPError as e:
                     log(e, traceback.format_exc())
-                    return {"status": "error", "message": f"Update server returned HTTP {e.code}."}
+                    return {
+                        "status": "error",
+                        "message": f"Update server returned HTTP {e.code}.",
+                    }
                 except urllib.error.URLError as e:
                     log(e, traceback.format_exc())
-                    return {"status": "error", "message": "Could not reach the update server."}
+                    return {
+                        "status": "error",
+                        "message": "Could not reach the update server.",
+                    }
                 except ValueError as e:
                     return {"status": "error", "message": str(e)}
                 except Exception as e:  # noqa: BLE001
                     log(e, traceback.format_exc())
-                    return {"status": "error", "message": "Update failed; check the plugin log."}
+                    return {
+                        "status": "error",
+                        "message": "Update failed; check the plugin log.",
+                    }
 
     def resolveUpdateTarget(self, configured_url: str):
         plugin_dir = os.path.realpath(os.path.dirname(os.path.abspath(__file__)))
@@ -133,7 +169,9 @@ class Plugin:
 
         target_path = os.path.realpath(os.path.join(plugin_dir, relative_destination))
         if os.path.commonpath((plugin_dir, target_path)) != plugin_dir:
-            raise ValueError("The update destination must be inside the plugin directory.")
+            raise ValueError(
+                "The update destination must be inside the plugin directory."
+            )
         request_url = urllib.parse.urlunsplit(parsed._replace(fragment=""))
         return request_url, target_path
 
@@ -205,9 +243,13 @@ class Plugin:
             "status": "ok",
             "present": present,
             "currentSizeBytes": current_size,
-            "currentDate": self.formatUtcDate(current_time) if current_time is not None else None,
+            "currentDate": self.formatUtcDate(current_time)
+            if current_time is not None
+            else None,
             "onlineSizeBytes": online_size,
-            "onlineDate": self.formatUtcDate(remote_time) if remote_time is not None else None,
+            "onlineDate": self.formatUtcDate(remote_time)
+            if remote_time is not None
+            else None,
             "updateNeeded": update_needed,
             "remoteCheckSucceeded": remote_check_succeeded,
             "message": message,
@@ -221,7 +263,9 @@ class Plugin:
         if local_exists:
             remote_time, size_bytes = self.getRemoteMetadata(request_url)
             if remote_time is None:
-                raise ValueError("The update server did not provide a valid Last-Modified date.")
+                raise ValueError(
+                    "The update server did not provide a valid Last-Modified date."
+                )
             if remote_time <= os.path.getmtime(target_path):
                 current_date = self.formatUtcDate(os.path.getmtime(target_path))
                 return {
@@ -240,9 +284,10 @@ class Plugin:
             prefix=f".{os.path.basename(target_path)}.", suffix=".tmp", dir=target_dir
         )
         try:
-            with os.fdopen(temp_fd, "wb") as output, urllib.request.urlopen(
-                get_request, timeout=120
-            ) as response:
+            with (
+                os.fdopen(temp_fd, "wb") as output,
+                urllib.request.urlopen(get_request, timeout=120) as response,
+            ):
                 last_modified = response.headers.get("Last-Modified")
                 content_length = response.headers.get("Content-Length")
                 if remote_time is None and last_modified:
@@ -275,7 +320,9 @@ class Plugin:
             "updated": True,
             "available": False,
             "sizeBytes": size_bytes,
-            "newDate": self.formatUtcDate(remote_time) if remote_time is not None else None,
+            "newDate": self.formatUtcDate(remote_time)
+            if remote_time is not None
+            else None,
             "message": f"Updated {os.path.basename(target_path)}{metadata}.",
         }
 

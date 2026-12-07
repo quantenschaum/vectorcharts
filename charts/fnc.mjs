@@ -16,25 +16,40 @@ const params = [
     description: "Font size used by spot soundings",
   },
   {
-    name: "showlights",
+    name: "safetycontour",
+    type: "FLOAT",
+    default: 2,
+    list: [-10, 10],
+    displayName: "safety contour",
+    description: "contour line colored red (±0.5m)",
+  },
+  {
+    name: "lights",
     type: "BOOLEAN",
     default: true,
     displayName: "lights",
     description: "show light descriptors and sectors",
   },
   {
-    name: "showlabels",
+    name: "labels",
     type: "BOOLEAN",
     default: true,
     displayName: "labels",
     description: "show labels for buoys and beacons",
   },
   {
-    name: "showhd",
+    name: "hddata",
     type: "BOOLEAN",
     default: false,
     displayName: "HD depth",
     description: "show HD depth contours where available",
+  },
+  {
+    name: "quality",
+    type: "BOOLEAN",
+    default: false,
+    displayName: "quality",
+    description: "show data quality layer (CATZOC)",
   },
   {
     name: "opacity",
@@ -46,14 +61,19 @@ const params = [
   },
 ];
 export default function style({
+  tileurl = null,
   fontsize = 12,
   soundingsize = 14,
-  showlights = true,
-  showlabels = true,
-  showhd = false,
+  lights = true,
+  labels = true,
+  hddata = false,
   opacity = 1,
-  tileurl = null
+  quality = false,
+  safetycontour = 2,
 }) {
+  if (tileurl == null) {
+    throw new Error("tileurl is required");
+  }
   const name = "FNC";
   const zoom = 6;
   const center = [9.5, 54.3];
@@ -64,6 +84,11 @@ export default function style({
   const font_regular_italic = [font + " Italic"];
   const fontsize2 = (14 / 12) * fontsize;
   const fontsize3 = soundingsize || fontsize;
+
+  function visibility(b) {
+    return b ? "visible" : "none";
+  }
+
   return {
     version: 8,
     name,
@@ -125,7 +150,7 @@ export default function style({
           [
             "any",
             ["==", ["coalesce", ["get", "hd"], false], false],
-            ["==", ["coalesce", ["get", "hd"], false], showhd],
+            ["==", ["coalesce", ["get", "hd"], false], hddata],
           ],
         ],
         layout: {
@@ -169,7 +194,7 @@ export default function style({
           [
             "any",
             ["==", ["coalesce", ["get", "hd"], false], false],
-            ["==", ["coalesce", ["get", "hd"], false], showhd],
+            ["==", ["coalesce", ["get", "hd"], false], hddata],
           ],
         ],
         paint: {
@@ -178,8 +203,8 @@ export default function style({
             "case",
             [
               "all",
-              ["<=", 1.5, ["get", "VALDCO"]],
-              [">=", 2.5, ["get", "VALDCO"]],
+              ["<=", ["-", safetycontour, 0.5], ["get", "VALDCO"]],
+              [">=", ["+", safetycontour, 0.5], ["get", "VALDCO"]],
             ],
             "red",
             ["==", 0, ["get", "VALDCO"]],
@@ -2287,10 +2312,10 @@ export default function style({
         minzoom: 9,
         filter: [
           "all",
-          showlights,
           ["!", ["in", ",11,", ["concat", ",", ["get", "STATUS"], ","]]],
         ],
         layout: {
+          visibility: visibility(lights),
           "icon-image": [
             "coalesce",
             [
@@ -2355,7 +2380,6 @@ export default function style({
         minzoom: 11,
         filter: [
           "all",
-          showlights,
           ["has", "SECTR1"],
           ["!", ["in", ",11,", ["concat", ",", ["get", "STATUS"], ","]]],
           [
@@ -2365,6 +2389,7 @@ export default function style({
           ],
         ],
         layout: {
+          visibility: visibility(lights),
           "icon-image": "line-dashed",
           "icon-rotate": ["get", "SECTR1"],
           "icon-offset": [0, 256],
@@ -2385,7 +2410,6 @@ export default function style({
           "icon-rotation-alignment": "map",
           "icon-ignore-placement": true,
           "icon-allow-overlap": true,
-          visibility: "visible",
         },
         paint: { "icon-opacity": 0.7 },
       },
@@ -2397,7 +2421,6 @@ export default function style({
         minzoom: 11,
         filter: [
           "all",
-          showlights,
           ["has", "SECTR2"],
           ["!", ["in", ",11,", ["concat", ",", ["get", "STATUS"], ","]]],
           [
@@ -2407,6 +2430,7 @@ export default function style({
           ],
         ],
         layout: {
+          visibility: visibility(lights),
           "icon-image": "line-dashed",
           "icon-rotate": ["get", "SECTR2"],
           "icon-offset": [0, 256],
@@ -2427,7 +2451,6 @@ export default function style({
           "icon-rotation-alignment": "map",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
-          visibility: "visible",
         },
         paint: { "icon-opacity": 0.7 },
       },
@@ -2439,7 +2462,6 @@ export default function style({
         minzoom: 11,
         filter: [
           "all",
-          showlights,
           ["has", "SECTR1"],
           ["has", "SECTR2"],
           ["!", ["in", ",11,", ["concat", ",", ["get", "STATUS"], ","]]],
@@ -2450,6 +2472,7 @@ export default function style({
           ],
         ],
         layout: {
+          visibility: visibility(lights),
           "icon-image": [
             "let",
             "angle",
@@ -2506,7 +2529,6 @@ export default function style({
           ],
           "icon-pitch-alignment": "map",
           "icon-rotation-alignment": "map",
-          visibility: "visible",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -2520,7 +2542,6 @@ export default function style({
         minzoom: 11,
         filter: [
           "all",
-          showlights,
           ["has", "SECTR1"],
           ["has", "SECTR2"],
           ["!", ["in", ",11,", ["concat", ",", ["get", "STATUS"], ","]]],
@@ -2531,6 +2552,7 @@ export default function style({
           ],
         ],
         layout: {
+          visibility: visibility(lights),
           "icon-image": [
             "let",
             "angle",
@@ -2615,7 +2637,6 @@ export default function style({
           ],
           "icon-pitch-alignment": "map",
           "icon-rotation-alignment": "map",
-          visibility: "visible",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -2629,7 +2650,6 @@ export default function style({
         minzoom: 11,
         filter: [
           "all",
-          showlights,
           ["has", "SECTR1"],
           ["has", "SECTR2"],
           ["!", ["in", ",11,", ["concat", ",", ["get", "STATUS"], ","]]],
@@ -2640,6 +2660,7 @@ export default function style({
           ],
         ],
         layout: {
+          visibility: visibility(lights),
           "icon-image": [
             "let",
             "angle",
@@ -2723,7 +2744,6 @@ export default function style({
           ],
           "icon-pitch-alignment": "map",
           "icon-rotation-alignment": "map",
-          visibility: "visible",
           "icon-allow-overlap": true,
           "icon-ignore-placement": true,
         },
@@ -2737,7 +2757,6 @@ export default function style({
         minzoom: 11,
         filter: [
           "all",
-          showlights,
           [">", ["get", "VALNMR"], 20],
           ["!", ["has", "ORIENT"]],
           ["!", ["has", "SECTR1"]],
@@ -3159,8 +3178,9 @@ export default function style({
         type: "symbol",
         source: "s57",
         "source-layer": "LIGHTS",
-        filter: ["all", showlights, ["has", "VALNMR"]],
+        filter: ["all", ["has", "VALNMR"]],
         layout: {
+          visibility: visibility(lights),
           "icon-image": [
             "case",
             [">", ["get", "VALNMR"], 10],
@@ -3183,7 +3203,6 @@ export default function style({
           ],
           "text-font": font_regular,
           "text-size": fontsize,
-          visibility: "visible",
         },
       },
       {
@@ -3544,7 +3563,7 @@ export default function style({
           [
             "any",
             ["==", ["coalesce", ["get", "hd"], false], false],
-            ["==", ["coalesce", ["get", "hd"], false], showhd],
+            ["==", ["coalesce", ["get", "hd"], false], hddata],
           ],
         ],
         layout: {
@@ -3854,14 +3873,13 @@ export default function style({
         type: "symbol",
         source: "s57",
         "source-layer": "LNDMRK",
-        filter: ["all", showlabels],
         layout: {
+          visibility: visibility(labels),
           "text-size": fontsize,
           "text-field": ["get", "OBJNAM"],
           "text-font": font_regular_semibold,
           "text-justify": "auto",
           "text-radial-offset": 1,
-          visibility: "visible",
           "text-anchor": "bottom-left",
         },
       },
@@ -3870,8 +3888,8 @@ export default function style({
         type: "symbol",
         source: "s57",
         "source-layer": "beacons",
-        filter: ["all", showlabels],
         layout: {
+          visibility: visibility(labels),
           "text-size": fontsize,
           "text-field": ["get", "OBJNAM"],
           "text-font": font_regular_semibold,
@@ -3885,8 +3903,8 @@ export default function style({
         type: "symbol",
         source: "s57",
         "source-layer": "buoys",
-        filter: ["all", showlabels],
         layout: {
+          visibility: visibility(labels),
           "text-size": fontsize,
           "text-field": ["get", "OBJNAM"],
           "text-font": font_regular_semibold,
@@ -3909,7 +3927,6 @@ export default function style({
         minzoom: 9,
         filter: [
           "all",
-          showlights,
           [
             "!",
             [
@@ -3920,6 +3937,7 @@ export default function style({
           ],
         ],
         layout: {
+          visibility: visibility(lights),
           "text-font": font_regular,
           "text-size": [
             "case",
@@ -4108,7 +4126,7 @@ export default function style({
         type: "fill",
         source: "s57",
         "source-layer": "M_QUAL",
-        layout: { visibility: "none" },
+        layout: { visibility: visibility(quality) },
         paint: {
           "fill-opacity": 0.2,
           "fill-color": [
@@ -4134,6 +4152,7 @@ export default function style({
         source: "s57",
         "source-layer": "M_QUAL",
         layout: {
+          visibility: visibility(quality),
           "text-field": [
             "format",
             [
@@ -4162,7 +4181,6 @@ export default function style({
           "text-allow-overlap": false,
           "text-font": font_regular_bold,
           "text-ignore-placement": false,
-          visibility: "none",
           "icon-ignore-placement": false,
         },
         paint: {

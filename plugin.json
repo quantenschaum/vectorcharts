@@ -38,9 +38,9 @@
           "name": "main",
           "styleModule": "charts/seekarte.mjs",
           "styleModuleOptions": {
-            "theme": "day",
-            "safety": 2,
-            "rockSafety": null,
+            "-theme": "day",
+            "-safety": 2,
+            "-rockSafety": null,
             "prefix": "day:",
             "base": "https://seekarte.org",
             "pmtiles": false,
@@ -99,10 +99,20 @@
       "layers": [
         {
           "name": "main",
-          "url": "https://freenauticalchart.net/vector/noaa.json",
+          "styleModule": "charts/fnc.mjs",
+          "styleModuleOptions": {
+            "tileurl": "pmtiles://https://freenauticalchart.net/vector/noaa.pmtiles",
+            "hddata": false
+          },
+          "style": {
+            "version": 8,
+            "sources": {},
+            "layers": []
+          },
+          "-update": "https://freenauticalchart.net/vector/noaa.pmtiles#charts/noaa.pmtiles",
           "minzoom": 6,
           "maxzoom": 18,
-          "profile": "maplibre"
+          "profile": "plugin_vector"
         }
       ]
     },
@@ -128,7 +138,8 @@
           "name": "main",
           "styleModule": "charts/fnc.mjs",
           "styleModuleOptions": {
-            "tileurl": "pmtiles://fnc-de.pmtiles"
+            "tileurl": "pmtiles://fnc-de.pmtiles",
+            "quality": false
           },
           "style": {
             "version": 8,
@@ -150,7 +161,8 @@
           "name": "main",
           "styleModule": "charts/fnc.mjs",
           "styleModuleOptions": {
-            "tileurl": "pmtiles://fnc-nl.pmtiles"
+            "tileurl": "pmtiles://fnc-nl.pmtiles",
+            "hddata": false
           },
           "style": {
             "version": 8,
