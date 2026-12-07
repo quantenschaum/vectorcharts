@@ -60,8 +60,14 @@ const params = [
     description: "opacity of land and depth areas",
   },
 ];
+
 export default function style({
+  name = "FNC",
   tileurl = null,
+  sprite = "icons",
+  glyphs = "{fontstack}/{range}.pbf",
+  center = [9.5, 54.3],
+  zoom = 6,
   fontsize = 12,
   soundingsize = 14,
   lights = true,
@@ -70,13 +76,11 @@ export default function style({
   opacity = 1,
   quality = false,
   safetycontour = 2,
+  osm = false,
 }) {
   if (tileurl == null) {
     throw new Error("tileurl is required");
   }
-  const name = "FNC";
-  const zoom = 6;
-  const center = [9.5, 54.3];
   const font = "Noto Sans";
   const font_regular = [font + " Regular"];
   const font_regular_semibold = [font + " Semi Bold"];
@@ -110,14 +114,14 @@ export default function style({
       },
       s57: { type: "vector", url: tileurl },
     },
-    sprite: "icons",
-    glyphs: "fonts/{fontstack}/{range}.pbf",
+    sprite,
+    glyphs,
     layers: [
       {
         id: "osm",
         type: "raster",
         source: "osm",
-        layout: { visibility: "none" },
+        layout: { visibility: visibility(osm) },
         paint: { "raster-saturation": -0.8 },
       },
       {

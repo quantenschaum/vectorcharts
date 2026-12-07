@@ -99,10 +99,11 @@
       "layers": [
         {
           "name": "main",
-          "styleModule": "charts/fnc.mjs",
+          "styleModule": "charts/style.mjs",
           "styleModuleOptions": {
             "tileurl": "pmtiles://https://freenauticalchart.net/vector/noaa.pmtiles",
-            "hddata": false
+            "hddata": false,
+            "glyphs": "fonts/{fontstack}/{range}.pbf"
           },
           "style": {
             "version": 8,
@@ -136,10 +137,11 @@
       "layers": [
         {
           "name": "main",
-          "styleModule": "charts/fnc.mjs",
+          "styleModule": "charts/style.mjs",
           "styleModuleOptions": {
             "tileurl": "pmtiles://fnc-de.pmtiles",
-            "quality": false
+            "quality": false,
+            "glyphs": "fonts/{fontstack}/{range}.pbf"
           },
           "style": {
             "version": 8,
@@ -159,10 +161,11 @@
       "layers": [
         {
           "name": "main",
-          "styleModule": "charts/fnc.mjs",
+          "styleModule": "charts/style.mjs",
           "styleModuleOptions": {
             "tileurl": "pmtiles://fnc-nl.pmtiles",
-            "hddata": false
+            "hddata": false,
+            "glyphs": "fonts/{fontstack}/{range}.pbf"
           },
           "style": {
             "version": 8,
