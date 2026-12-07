@@ -2,8 +2,8 @@ SHELL=/bin/bash
 VERSION=$(shell grep version pyproject.toml | cut -d' ' -f3)
 
 build: vectorcharts
-	rm  -f vectorcharts-$(VERSION).zip
-	zip -r vectorcharts-$(VERSION).zip $<
+	rm -f $<-$(VERSION).zip
+	zip -r $<-$(VERSION).zip $<
 
 vectorcharts: $(wildcard plugin.* charts/*)
 	rm -rf $@
