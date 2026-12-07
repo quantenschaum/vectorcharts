@@ -1,21 +1,22 @@
 SHELL=/bin/bash
 VERSION=$(shell grep version pyproject.toml | cut -d' ' -f3)
+NAME=$(shell grep name pyproject.toml | cut -d' ' -f3)
 
-build: vectorcharts
+build: $(NAME)
 	rm -f $<-$(VERSION).zip
 	zip -r $<-$(VERSION).zip $<
 
-vectorcharts: $(wildcard plugin.* charts/*)
+$(NAME): $(wildcard plugin.* charts/*)
 	rm -rf $@
 	rsync -hrtl ./* $@ --exclude *.pmtiles --exclude extra/ --exclude __*
 	sed -i "s/^__version__.*/__version__ = \"$(VERSION)\"/" $@/plugin.py
 	sed -i "s/\(.*\"version\":\).*\"/\1 \"$(VERSION)\"/" $@/plugin.json
 
 clean:
-	rm -rf *.zip vectorcharts
+	rm -rf *.zip $(NAME) __* .*_cache
 
 cleaner: clean
-	rm -f charts/*.pmtiles
+	rm -f */*.pmtiles
 
 update:
 	make -B de nl
